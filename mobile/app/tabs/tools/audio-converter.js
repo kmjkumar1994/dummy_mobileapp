@@ -146,7 +146,9 @@ export default function ConverterScreen() {
   // Tracks the staged URI for the current shared file so we can delete it
   // from cache/share_staging/ after conversion or when the user cancels.
   // Only populated for files that arrived via share intent (source === 'share').
-  const stagedUriRef = useRef(null);
+  const stagedUriRef  = useRef(null);
+  const scrollRef     = useRef(null);
+  const intentCardRef = useRef(null);
 
   // ── Share Intent integration ────────────────────────────────────────────────
   const {
@@ -684,6 +686,7 @@ export default function ConverterScreen() {
 
         {/* ── What would you like to do? — intent picker (shared/picked file, before conversion) ── */}
         {hasFile && !isBusy && !wavOutput && !mp3Output && (
+          <View ref={intentCardRef}>
           <Card style={styles.intentCard}>
             <Text style={styles.intentTitle}>What would you like to do?</Text>
             <Text style={styles.intentSubtitle}>
@@ -770,6 +773,7 @@ export default function ConverterScreen() {
               </>
             )}
           </Card>
+          </View>
         )}
 
         {/* ── Convert buttons ── */}
