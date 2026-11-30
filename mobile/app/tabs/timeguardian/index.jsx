@@ -334,14 +334,14 @@ function BlockRow({ block, onPress }) {
 
 // ─── Day Section ─────────────────────────────────────────────────────────────
 
-function DaySection({ dateStr, customBlocks, onBlockPress, onDayPress, weekPlan }) {
+function DaySection({ dateStr, customBlocks, onBlockPress, onDayPress }) {
   const [blocks, setBlocks] = useState([]);
   const today   = todayStr();
   const isToday = dateStr === today;
 
   useEffect(() => {
     getBlocksForDate(dateStr, customBlocks).then((b) => setBlocks(b));
-  }, [dateStr, customBlocks, weekPlan]);
+  }, [dateStr, customBlocks]);
 
   const visible = blocks.filter((b) => b.category !== 'sleep');
   const { year, month, day } = { year: +dateStr.split('-')[0], month: +dateStr.split('-')[1], day: +dateStr.split('-')[2] };
@@ -902,8 +902,8 @@ function ExceptionModal({ visible, onClose, onLog }) {
     if (!category) { Alert.alert('Select a category'); return; }
     const entry = {
       date,
-      start       : useTime && start ? start : nowTimeStr(),
-      end         : useTime && end   ? end   : nowTimeStr(),
+      start       : useTime && start ? start : null,
+      end         : useTime && end   ? end   : null,
       requestLabel: `Exception — ${category}`,
       outcome     : 'exception',
       category,
@@ -1105,12 +1105,6 @@ export default function TimeGuardianHome() {
         data={weekDates}
         keyExtractor={(d) => d}
         contentContainerStyle={[styles.scroll, { paddingBottom: scrollPadding }]}
-        initialScrollIndex={isThisWeek && todayIndex > 0 ? todayIndex : 0}
-        getItemLayout={(_, index) => ({ length: 180, offset: 180 * index, index })}
-        onScrollToIndexFailed={({ index }) => {
-          // Fallback if layout not ready yet
-          setTimeout(() => listRef.current?.scrollToIndex({ index, animated: true }), 200);
-        }}
         ListHeaderComponent={
           <>
             {isThisWeek && (
@@ -1160,7 +1154,6 @@ export default function TimeGuardianHome() {
           <DaySection
             key={d} dateStr={d}
             customBlocks={customBlocks}
-            weekPlan={weekPlans[weekMonday]}
             onBlockPress={setSelectedBlock}
             onDayPress={() => router.push({ pathname: '/tabs/timeguardian/day', params: { date: d } })}
           />

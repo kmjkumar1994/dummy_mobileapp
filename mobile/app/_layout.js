@@ -4,6 +4,7 @@ import { StatusBar } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '../context/AuthContext';
+import { TimeGuardianProvider } from '../context/TimeGuardianContext';
 import { ShareIntentProvider } from '../context/ShareIntentContext';
 import { CommitmentProvider } from '../context/CommitmentContext';
 import ShareIntentHandler from '../components/ShareIntentHandler';
@@ -67,16 +68,18 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <ShareIntentProvider>
-          <CommitmentProvider>
-            <ShareIntentHandler />
-            <Stack screenOptions={ROOT_SCREEN_OPTIONS}>
-              <Stack.Screen name="index" />
-              <Stack.Screen name="auth" />
-              <Stack.Screen name="tabs" />
-            </Stack>
-          </CommitmentProvider>
-        </ShareIntentProvider>
+        <TimeGuardianProvider>
+          <ShareIntentProvider>
+            <CommitmentProvider>
+              <ShareIntentHandler />
+              <Stack screenOptions={ROOT_SCREEN_OPTIONS}>
+                <Stack.Screen name="index" />
+                <Stack.Screen name="auth" />
+                <Stack.Screen name="tabs" />
+              </Stack>
+            </CommitmentProvider>
+          </ShareIntentProvider>
+        </TimeGuardianProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );

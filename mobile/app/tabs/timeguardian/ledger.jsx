@@ -148,11 +148,11 @@ function EnergyChart({ data }) {
 function SummaryStats({ data }) {
   const s = useMemo(() => {
     if (!data || data.length === 0) return null;
-    const scores = data.map((d) => d.score).filter(Boolean);
-    if (!scores.length) return null;
-    const avg   = scores.reduce((a, b) => a + b, 0) / scores.length;
-    const best  = data.reduce((a, b) => (b.score > a.score ? b : a));
-    const worst = data.reduce((a, b) => (b.score < a.score ? b : a));
+    const validData = data.filter((d) => d.score != null && !isNaN(d.score) && d.score > 0);
+    if (!validData.length) return null;
+    const avg   = validData.reduce((a, b) => a + b.score, 0) / validData.length;
+    const best  = validData.reduce((a, b) => (b.score > a.score ? b : a));
+    const worst = validData.reduce((a, b) => (b.score < a.score ? b : a));
     const filled = data.reduce((a, b) => a + (b.entryCount || 0), 0);
     return { avg, best, worst, filled, total: data.length * 4 };
   }, [data]);
@@ -340,6 +340,10 @@ export default function LedgerScreen() {
       .sort((a, b) => a.date < b.date ? -1 : 1);
   }, [dailySummaries, from, to]);
 
+  const filteredEnergyEntries = useMemo(() => {
+    return (energyEntries || []).filter((e) => e.date >= from && e.date <= to);
+  }, [energyEntries, from, to]);
+
   const logStats = useMemo(() => {
     const c = { protected: 0, yielded: 0, open: 0, exception: 0 };
     logEntries.forEach((e) => { if (c[e.outcome] !== undefined) c[e.outcome]++; });
@@ -406,7 +410,7 @@ export default function LedgerScreen() {
         </View>
 
         <DayDetailList data={rangeData} />
-        <CauseTally    entries={energyEntries} />
+        <CauseTally    entries={filteredEnergyEntries} />
         <ChangeHistorySection log={scheduleChangeLog} />
 
         <View style={styles.card}>

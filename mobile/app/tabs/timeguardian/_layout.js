@@ -1,12 +1,10 @@
 /**
  * app/tabs/timeguardian/_layout.js
  * Self-contained Stack navigator for Time Guardian.
- * Provider lives HERE — not in the root layout.
- * This means zero changes to app/_layout.js.
+ * Provider is now in the root layout (app/_layout.js).
  */
 
 import { Stack } from 'expo-router';
-import { TimeGuardianProvider } from '../../../context/TimeGuardianContext';
 import { TGColors } from '../../../timeguardian/theme/tokens';
 
 const TG_SCREEN_OPTIONS = {
@@ -22,13 +20,11 @@ const TG_SCREEN_OPTIONS = {
 
 export default function TimeGuardianLayout() {
   return (
-    <TimeGuardianProvider>
-      <Stack screenOptions={TG_SCREEN_OPTIONS}>
-        <Stack.Screen name="index"    options={{ headerShown: false }} />
-        <Stack.Screen name="day"      options={{ title: 'Day Detail' }} />
-        <Stack.Screen name="ledger"   options={{ title: 'Ledger' }} />
-        <Stack.Screen name="settings" options={{ title: 'Settings' }} />
-      </Stack>
-    </TimeGuardianProvider>
+    <Stack screenOptions={TG_SCREEN_OPTIONS}>
+      <Stack.Screen name="index"    options={{ headerShown: false }} />
+      <Stack.Screen name="day"      options={{ title: 'Day Detail' }} />
+      <Stack.Screen name="ledger"   options={{ title: 'Ledger' }} />
+      <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+    </Stack>
   );
 }

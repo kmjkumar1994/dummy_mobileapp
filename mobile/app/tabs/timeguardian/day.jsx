@@ -378,6 +378,10 @@ function ExceptionEditModal({ visible, entry, onSave, onDelete, onClose }) {
   if (!entry) return null;
 
   const handleSave = () => {
+    if (!exDate || !exDate.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(exDate)) {
+      Alert.alert('Invalid date', 'Please select a valid date (YYYY-MM-DD format).');
+      return;
+    }
     onSave(entry.id, {
       category,
       date        : exDate,
