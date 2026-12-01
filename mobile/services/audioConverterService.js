@@ -367,10 +367,3 @@ export async function editAudioSegments(sourceUri, fileName, format, segments, o
     fileName: `${baseName}.${fmt}`,
   };
 }
-
-export async function clearConverterOutputs() {
-  const info = await FileSystem.getInfoAsync(OUTPUT_DIR);
-  if (info.exists) {
-    await FileSystem.deleteAsync(OUTPUT_DIR, { idempotent: true });
-  }
-}

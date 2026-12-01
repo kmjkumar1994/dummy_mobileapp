@@ -12,7 +12,7 @@ import {
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useTimeGuardian } from '../../../context/TimeGuardianContext';
 import { TGColors, DAY_LABELS_FULL } from '../../../timeguardian/theme/tokens';
-import { toDisplayDate, toStorageDate, todayStr } from '../../../timeguardian/logic/dayBlocks';
+import { toDisplayDate, todayStr } from '../../../timeguardian/logic/dayBlocks';
 import { SUNDAY_TYPE_LABELS, SATURDAY_TYPE_LABELS } from '../../../timeguardian/storage/repository';
 
 const DAY_SHORT   = ['S','M','T','W','T','F','S'];

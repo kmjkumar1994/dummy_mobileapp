@@ -30,7 +30,8 @@ async function readAll() {
   try {
     const raw = await AsyncStorage.getItem(STORAGE_KEYS.CONVERSION_HISTORY);
     return raw ? JSON.parse(raw) : [];
-  } catch {
+  } catch (e) {
+    console.error('[Conv Hist] readAll error:', e?.message);
     return [];
   }
 }
@@ -59,7 +60,8 @@ export async function saveConversion({ fileName, fileUri, format, size, source }
     };
     await writeAll([entry, ...entries]);
     return entry;
-  } catch {
+  } catch (e) {
+    console.error('[Conv Hist] saveConversion error:', e?.message);
     // Never throw — history is non-critical
   }
 }
@@ -146,7 +148,8 @@ export async function fileExists(fileUri) {
   try {
     const info = await FileSystem.getInfoAsync(fileUri);
     return info.exists;
-  } catch {
+  } catch (e) {
+    console.error('[Conv Hist] fileExists error:', e?.message);
     return false;
   }
 }

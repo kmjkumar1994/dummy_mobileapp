@@ -265,11 +265,13 @@ export async function scheduleBlockReminder(block, leadMinutes, dates, dayOverri
       dateStr,
       leadMinutes,
       entityId   : block.id,
+      entityType : 'block',
     });
     allIds.push(...ids);
   }
 
-  await setNotifIdsForEntity(block.id, allIds);
+  // Return allIds but DON'T call setNotifIdsForEntity here
+  // resyncAllReminders will batch all writes together
   return allIds;
 }
 
@@ -286,9 +288,11 @@ export async function scheduleDailyTaskReminder(task, leadMinutes, dayOverrides 
     dateStr    : task.date,
     leadMinutes,
     entityId   : task.id,
+    entityType : 'daily',
   });
 
-  await setNotifIdsForEntity(task.id, ids);
+  // Return ids but DON'T call setNotifIdsForEntity here
+  // resyncAllReminders will batch all writes together
   return ids;
 }
 
@@ -310,11 +314,13 @@ export async function scheduleRecurringTaskReminder(task, leadMinutes, dates, da
       dateStr,
       leadMinutes,
       entityId   : task.id,
+      entityType : 'recurring',
     });
     allIds.push(...ids);
   }
 
-  await setNotifIdsForEntity(task.id, allIds);
+  // Return allIds but DON'T call setNotifIdsForEntity here
+  // resyncAllReminders will batch all writes together
   return allIds;
 }
 
@@ -350,20 +356,35 @@ export async function resyncAllReminders(prefsOverride = null) {
 
     await cancelAllReminders();
 
+    // Collect all notification IDs from all entities
+    const batchNotifIds = {};
+
     for (const block of blocks) {
       if (!block.active || block.reminder === false) continue;
-      await scheduleBlockReminder(block, lead, dates, dayOverrides);
+      const allIds = await scheduleBlockReminder(block, lead, dates, dayOverrides);
+      if (allIds.length > 0) {
+        batchNotifIds[block.id] = allIds;
+      }
     }
 
     for (const task of recurringTasks) {
       if (!task.active || task.reminder === false) continue;
-      await scheduleRecurringTaskReminder(task, lead, dates, dayOverrides);
+      const allIds = await scheduleRecurringTaskReminder(task, lead, dates, dayOverrides);
+      if (allIds.length > 0) {
+        batchNotifIds[task.id] = allIds;
+      }
     }
 
     const futureTasks = dailyTasks.filter((t) => t.date >= today && t.reminder !== false);
     for (const task of futureTasks) {
-      await scheduleDailyTaskReminder(task, lead, dayOverrides);
+      const allIds = await scheduleDailyTaskReminder(task, lead, dayOverrides);
+      if (allIds.length > 0) {
+        batchNotifIds[task.id] = allIds;
+      }
     }
+
+    // Single batch write for all notification IDs
+    await saveNotifIds(batchNotifIds);
 
   } catch (e) {
     console.warn('[TG Notif] resyncAllReminders error:', e?.message);

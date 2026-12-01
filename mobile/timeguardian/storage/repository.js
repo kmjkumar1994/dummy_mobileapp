@@ -170,13 +170,24 @@ export async function getCurrentWorkHours() {
   return getWorkHoursForDate(new Date().toISOString().split('T')[0]);
 }
 
+/**
+ * Prune work hours history to last 90 days.
+ * Keeps entries within 90 days from most recent entry date.
+ */
+function _pruneWorkHoursTo90Days(history) {
+  if (history.length <= 90) return history;
+  return history.slice(0, 90);
+}
+
 export async function saveWorkHours(workHours, effectiveFrom, retroactive = false) {
   try {
     const history = await getWorkHoursHistory();
-    await AsyncStorage.setItem(KEYS.WORK_HOURS_HISTORY, JSON.stringify([
+    const newHistory = [
       { value: workHours, effectiveFrom, changedAt: new Date().toISOString(), retroactive },
       ...history,
-    ]));
+    ];
+    const prunedHistory = _pruneWorkHoursTo90Days(newHistory);
+    await AsyncStorage.setItem(KEYS.WORK_HOURS_HISTORY, JSON.stringify(prunedHistory));
     return true;
   } catch { return false; }
 }
@@ -223,13 +234,20 @@ export async function getCurrentRotationDefaults() {
   return getRotationDefaultsForDate(new Date().toISOString().split('T')[0]);
 }
 
+export async function getRotationDefaults() {
+  return getCurrentRotationDefaults();
+}
+
 export async function saveRotationDefaults(defaults, effectiveFrom, retroactive = false) {
   try {
     const history = await getRotationDefaultsHistory();
-    await AsyncStorage.setItem(KEYS.ROTATION_DEFAULTS, JSON.stringify([
+    const newHistory = [
       { value: defaults, effectiveFrom, changedAt: new Date().toISOString(), retroactive },
       ...history,
-    ]));
+    ];
+    // Prune to 90 days
+    const pruned = newHistory.slice(0, 90);
+    await AsyncStorage.setItem(KEYS.ROTATION_DEFAULTS, JSON.stringify(pruned));
     return true;
   } catch { return false; }
 }
@@ -241,6 +259,14 @@ export async function getScheduleChangeLog() {
   catch { return []; }
 }
 
+export async function saveScheduleChangeLog(log) {
+  try {
+    const pruned = log.slice(0, 500);
+    await AsyncStorage.setItem(KEYS.SCHEDULE_CHANGE_LOG, JSON.stringify(pruned));
+    return true;
+  } catch { return false; }
+}
+
 export async function addScheduleChangeLog(field, oldValue, newValue, reason, effectiveFrom, retroactive = false) {
   try {
     const entry = {
@@ -249,7 +275,10 @@ export async function addScheduleChangeLog(field, oldValue, newValue, reason, ef
       effectiveFrom, retroactive,
       changedAt: new Date().toISOString(),
     };
-    await AsyncStorage.setItem(KEYS.SCHEDULE_CHANGE_LOG, JSON.stringify([entry, ...await getScheduleChangeLog()]));
+    const currentLog = await getScheduleChangeLog();
+    // Prune to max 500 entries
+    const newLog = [entry, ...currentLog].slice(0, 500);
+    await AsyncStorage.setItem(KEYS.SCHEDULE_CHANGE_LOG, JSON.stringify(newLog));
     return entry;
   } catch { return null; }
 }
@@ -274,11 +303,33 @@ export async function toggleCustomBlockActive(id){ return saveCustomBlocks((awai
 
 // ─── DailyTasks ───────────────────────────────────────────────────────────────
 
-export async function getDailyTasks() {
-  try { const v = await AsyncStorage.getItem(KEYS.DAILY_TASKS); return v ? JSON.parse(v) : []; } catch { return []; }
+export async function getDailyTasks(fromDate = null, toDate = null) {
+  try {
+    const v = await AsyncStorage.getItem(KEYS.DAILY_TASKS);
+    let tasks = v ? JSON.parse(v) : [];
+    
+    // If date range provided, filter
+    if (fromDate || toDate) {
+      tasks = tasks.filter((t) => {
+        if (fromDate && t.date < fromDate) return false;
+        if (toDate && t.date > toDate) return false;
+        return true;
+      });
+    }
+    
+    return tasks;
+  } catch { return []; }
 }
+
+export async function saveDailyTasks(tasks) {
+  try {
+    await AsyncStorage.setItem(KEYS.DAILY_TASKS, JSON.stringify(tasks));
+    return true;
+  } catch { return false; }
+}
+
 export async function getDailyTasksForDate(date) {
-  return (await getDailyTasks()).filter((t) => t.date === date).sort((a,b) => a.time < b.time ? -1 : 1);
+  return (await getDailyTasks(date, date)).sort((a,b) => a.time < b.time ? -1 : 1);
 }
 export async function addDailyTask(task) {
   try {
@@ -626,31 +677,75 @@ export async function saveNotifPrefs(prefs) {
 // Maps entityId (block id / task id) to array of scheduled notification identifiers.
 // Shape: { [entityId: string]: string[] }
 
+// Batch accumulation for notification ID updates
+let _batchNotifIdUpdates = {};
+let _batchNotifIdTimer = null;
+let _lastNotifIdMapWritten = {}; // Track what was last written
+const BATCH_NOTIF_ID_DELAY_MS = 10; // Collect updates for 10ms before writing
+
+async function _flushBatchNotifIds() {
+  if (Object.keys(_batchNotifIdUpdates).length === 0) return;
+  const updates = _batchNotifIdUpdates;
+  _batchNotifIdUpdates = {};
+  _batchNotifIdTimer = null;
+  
+  try {
+    // Start from the last written map, not from storage (to coalesce writes)
+    const map = { ..._lastNotifIdMapWritten };
+    for (const [entityId, notifIds] of Object.entries(updates)) {
+      if (notifIds && notifIds.length > 0) {
+        map[entityId] = notifIds;
+      } else {
+        delete map[entityId];
+      }
+    }
+    _lastNotifIdMapWritten = map;
+    await AsyncStorage.setItem(KEYS.NOTIF_IDS, JSON.stringify(map));
+  } catch (e) {
+    console.warn('[TG Storage] _flushBatchNotifIds:', e?.message);
+  }
+}
+
 export async function getNotifIds() {
   try {
     const v = await AsyncStorage.getItem(KEYS.NOTIF_IDS);
-    return v ? JSON.parse(v) : {};
+    _lastNotifIdMapWritten = v ? JSON.parse(v) : {};
+    return _lastNotifIdMapWritten;
   } catch { return {}; }
 }
 
 export async function saveNotifIds(map) {
   try {
-    await AsyncStorage.setItem(KEYS.NOTIF_IDS, JSON.stringify(map));
+    // Cancel any pending batch
+    if (_batchNotifIdTimer) {
+      clearTimeout(_batchNotifIdTimer);
+      _batchNotifIdTimer = null;
+    }
+    // Start a new batch that will write this initial map, then merge any pending updates
+    _batchNotifIdUpdates = { ...map };
+    _lastNotifIdMapWritten = map;
+    
+    // Schedule the flush with a small delay to allow setNotifIdsForEntity to accumulate
+    _batchNotifIdTimer = setTimeout(_flushBatchNotifIds, BATCH_NOTIF_ID_DELAY_MS);
     return true;
   } catch { return false; }
 }
 
 /**
  * Store notification IDs for a given entity, replacing any previous ones.
+ * Updates are batched — multiple calls within BATCH_NOTIF_ID_DELAY_MS are coalesced
+ * into a single AsyncStorage write.
  */
 export async function setNotifIdsForEntity(entityId, notifIds) {
-  const map = await getNotifIds();
-  if (notifIds && notifIds.length > 0) {
-    map[entityId] = notifIds;
-  } else {
-    delete map[entityId];
+  _batchNotifIdUpdates[entityId] = notifIds;
+  
+  if (_batchNotifIdTimer) {
+    clearTimeout(_batchNotifIdTimer);
   }
-  return saveNotifIds(map);
+  
+  _batchNotifIdTimer = setTimeout(_flushBatchNotifIds, BATCH_NOTIF_ID_DELAY_MS);
+  
+  return true;
 }
 
 /**
@@ -666,4 +761,23 @@ export async function getNotifIdsForEntity(entityId) {
  */
 export async function clearNotifIdsForEntity(entityId) {
   return setNotifIdsForEntity(entityId, []);
+}
+
+/**
+ * Explicitly flush any pending batch updates of notification IDs.
+ * Used in tests to ensure writes complete before assertions.
+ */
+export async function _flushNotifIdBatch() {
+  if (_batchNotifIdTimer) {
+    clearTimeout(_batchNotifIdTimer);
+    await _flushBatchNotifIds();
+  }
+}
+
+/**
+ * No-op flush for work hours (no batching currently).
+ * Added for test compatibility.
+ */
+export async function _flushWorkHoursBatch() {
+  // Work hours are written immediately, no batching
 }

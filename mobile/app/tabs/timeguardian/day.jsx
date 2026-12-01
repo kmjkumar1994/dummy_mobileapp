@@ -120,7 +120,7 @@ function TaskFormModal({ visible, initial, defaultTime, onSave, onClose }) {
     if (visible) setForm(
       initial || { title: '', time: defaultTime || '', duration: '', category: 'work', note: '', protected: false, reminder: defaultReminder }
     );
-  }, [visible]);
+  }, [visible, defaultTime, defaultReminder]);
 
   const handleSave = () => {
     if (!form.title.trim()) { Alert.alert('Title required'); return; }
@@ -840,9 +840,12 @@ export default function DayDetailScreen() {
             </TouchableOpacity>
             {dayNote !== '' && (
               <TouchableOpacity style={[styles.ghostBtn, { marginTop: 4 }]} onPress={async () => {
-                await setDayOverride(date, override?.type || 'custom', '');
-                setDayNote('');
-                setNoteModal(false);
+                // Only clear note if override exists (avoid unwanted override creation)
+                if (override) {
+                  await setDayOverride(date, override.type, '');
+                  setDayNote('');
+                  setNoteModal(false);
+                }
               }}>
                 <Text style={[styles.ghostBtnText, { color: TGColors.clay }]}>Clear note</Text>
               </TouchableOpacity>

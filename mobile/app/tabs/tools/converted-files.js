@@ -131,8 +131,7 @@ const FileItem = React.memo(function FileItem({
         )}
 
         <View style={styles.actions}>
-          <ActionBtn icon="open-outline"         label="Open"   color={Colors.textSecondary} onPress={onOpen}        disabled={isMissing} />
-          <ActionBtn icon="share-social-outline"  label="Share"  color={Colors.textSecondary} onPress={onShare}       disabled={isMissing} />
+          <ActionBtn icon="share-social-outline"  label="Share"  color={Colors.textSecondary} onPress={onOpen}        disabled={isMissing} />
           <ActionBtn icon="create-outline"        label="Rename" color={Colors.primary}       onPress={onRename}      disabled={isMissing} />
           <ActionBtn icon="cut-outline"           label="Edit"   color={Colors.primary}       onPress={onEdit}        disabled={isMissing} />
           <ActionBtn icon="trash-outline"         label="Delete" color={Colors.error}         onPress={onDelete} />
